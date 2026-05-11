@@ -254,3 +254,82 @@ Before asking user about infra / config / state, try to find it yourself:
 - Env: `echo $VAR`, read `.env.example`
 
 Only ask when investigation can't surface the answer.
+
+---
+
+## 16. Standard Function Design
+
+Every function follows one shape:
+
+```
+Input  → Process → Output
+```
+
+- **Input:** defined contract — what data enters, what types, what's required vs optional
+- **Process:** single responsibility — does one thing, names what it does
+- **Output:** defined contract — what data exits, what shape, what guarantees
+
+Rules:
+- One function, one job. If you say "and" describing it, split it.
+- Input validation at the boundary, not inside the logic.
+- Output shape is stable — callers never guess what they get back.
+- Side effects (DB writes, API calls, file I/O) are explicit, never hidden inside pure logic.
+- Config enters as input, not as globals. A function that reads its own config file is coupled; a function that receives config is portable.
+
+```python
+# BAD — does 3 things, reads its own config, hides side effects
+def generate_and_save_posts(month):
+    config = json.load(open("config.json"))
+    posts = call_api(config)
+    db.save(posts)
+    notify("done")
+
+# GOOD — each step is one function with clear I/O
+def generate_posts(month, config) -> list[Post]:     # Input → Process → Output
+def save_posts(calendar_id, posts) -> None:           # Input → Process → Output
+def notify(title, message) -> None:                   # Input → Process → Output
+```
+
+---
+
+## 17. Reusable Function Law
+
+Every pipeline step must be reusable by default — designed so another project, brand, or tenant can use it without rewriting.
+
+### The test: "Can another project call this function with different config?"
+
+If yes → it's reusable. If no → refactor.
+
+### How to make a function reusable:
+
+1. **Config as input, not hardcoded.** Brand name, API keys, prompts, thresholds — all enter as parameters or config objects, never embedded in the function body.
+2. **No project-specific assumptions.** A function that says "YAF" in its logic is coupled. A function that receives `brand_config` is portable.
+3. **Standard I/O contracts.** Functions in a pipeline chain when the output shape of step N matches the input shape of step N+1.
+4. **Pipeline = list of stages.** Each stage is: `input → process → output → prompt`. The prompt is the human notification or the trigger for the next stage.
+
+### Pipeline stage pattern:
+
+```
+Stage {
+    name:    "content_generation"
+    input:   seed_data + config + history
+    process: function(input) → output
+    output:  structured data (posts, images, etc.)
+    prompt:  "Review at /calendar" | trigger_next_stage
+}
+```
+
+### When building new features:
+
+- Ask: "If I white-labeled this tomorrow, what would break?"
+- Extract brand-specific values into config before they calcify.
+- Name functions by what they DO, not what project they're FOR.
+- `assign_hook_archetypes(slots, config)` not `assign_yaf_hooks()`
+
+### When NOT to over-abstract:
+
+- Don't build a `PipelineStage` base class until you have 2+ real pipelines.
+- Don't add tenant_id routing until you have 2+ tenants.
+- DO keep functions clean and config-driven so extraction is easy when the time comes.
+
+Premature abstraction is waste. Premature coupling is debt. Design for the second user without building for them.
