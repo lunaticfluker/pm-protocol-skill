@@ -32,6 +32,34 @@ Every session, in order:
 
 ---
 
+### 2.2 The build loop: design → spec → test → code → spec (founder ruling 2026-11-26)
+
+> *"we do, design > spec > test > code > spec, so everything 100% sync with both screen and spec, everytime before coding or bug fix, you
+> need to understand the spec, dont randomly code it, check the spec and if it's bug we fix spec first then code then if it's not match the
+> spec, we back to update the spec"* · after a build made without reading the spec: *"how df that you build without spec?"*
+
+Every build and every bug fix runs this loop, in this order:
+
+1. **Design.** The approved screen (the mock he OK'd). Nothing is built from a screen he hasn't approved.
+2. **Spec: read it, then check it.** Reading means listing every row that touches the work: the screen's tap rows, its screen row, its
+   forms and lists, its routes, engines and data fields, every box and line of its charts, its open gaps. Make the table in the chat:
+   each row → *already right* · *to build here* · *later session* · *differs*. Reading the mock or one gap entry is not reading the spec.
+   - **A spec row that is wrong is a spec bug: fix the spec first.** A fact (a wrong file, a missing row, a duplicate id) is fixed and
+     noted. A behaviour (what a tap does, what is stored, what he sees) is his call: ask in the chat before writing it.
+   - **Never write a new rule into the spec on your own.** Writing spec rows that describe what you are about to build is not "spec first".
+3. **Test.** Failing tests for what the spec says (and for the bug), watched failing.
+4. **Code.** Build what the spec says, nothing more. Reuse the spec's ids (tap ids, route ids); never invent parallel ones.
+5. **Spec again.** Check the built thing against the spec (in the browser for a screen, mock and real side by side; a fresh-eyes agent
+   for a whole page). Where code and spec differ, **the spec wins: fix the code.** The spec changes only when the spec was wrong, by step
+   2's rule (a fact: fix and note; a behaviour: his call first). Then rebuild what the spec generates and run the sync tests.
+
+**A bug fix is the same loop:** reproduce it → find what the spec says should happen → if the spec is wrong or silent, fix the spec first
+(his call for behaviour) → a failing test → the fix → the spec says so. Never patch code against a spec nobody checked.
+
+**Why:** 26 Nov 2026, V21-D2: a session read only one gap entry and the mock page, wrote its own spec rows, then built. The screen already
+had 20 tap rows and two charts; the build drifted in five places, made two behaviour calls without asking, and gave buttons new ids
+beside the design's. Redoing it cost him a session. The loop's test: at the end, every row of the table reads *right* or *later*.
+
 ## 3. Hard Stop Gates (Require Explicit Approval)
 
 Stop, post an approval message (Section 9), wait for "approve":
