@@ -27,12 +27,12 @@ MEMORY UPDATES
 
 GIT PUSH CHECK
   Modified repos:
-    - freeform-systems (main): 3 commits ahead of origin
+    - acme-app (main): 3 commits ahead of origin
       - fix(webhook): add idempotency keys to Stripe event handler
       - test(webhook): add retry-path e2e test
       - docs: update webhook architecture note
     - No secrets, no unrelated files, no large binaries.
-  → Push freeform-systems/main? (y/N)
+  → Push acme-app/main? (y/N)
 
 PUBLISH CHECK
   Session produced: a reusable webhook idempotency pattern

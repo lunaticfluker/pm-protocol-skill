@@ -1,6 +1,8 @@
 # Global CLAUDE.md — Universal Agent Protocol
 
-Loaded automatically in every project. Project-level `CLAUDE.md` adds specifics on top.
+Loaded automatically in every project. Project-level `CLAUDE.md` adds specifics on top. The full version of every rule is in
+the `pm-protocol` skill (section numbers match). Optional: keep your own rulings, in your words, in `~/.claude/pm-owner.md`
+(private, never published); where it differs from the protocol, it wins.
 
 ---
 
@@ -9,12 +11,19 @@ Loaded automatically in every project. Project-level `CLAUDE.md` adds specifics 
 Every session, in order:
 
 1. Read the project's `CLAUDE.md` (if present)
-2. Read `memory/MEMORY.md` index, then read any session log / feedback / project memory files it points to
-3. Load ALL matching skills from Section 4 **before** writing any code
-4. If previous session has an incomplete task → finish that first
-5. Identify the single highest-priority task
-6. State the plan in one sentence
-7. Execute
+2. **If the project is version-controlled and has a tracked handoff file** (`HANDOFF.md` or equivalent at repo root) → read it. That is the live task list. See §10.7.
+3. Read `memory/MEMORY.md` index, then read any session log / feedback / project memory files it points to
+4. Load ALL matching skills from Section 4 **before** writing any code
+5. If previous session has an incomplete task → finish that first
+6. Identify the single highest-priority task
+7. State the plan in one sentence
+8. Execute
+
+**When the repo and memory disagree, the repo wins** — memory files are point-in-time observations and go stale. Verify before asserting anything from memory as fact.
+
+**Three hours: say it, keep working.** Note the time of the first tool call. At about 3 hours say so in one line and carry on
+with the job; the owner decides whether to close. While the session runs, never move work they asked for to "next session";
+"later" is only for work truly blocked, and say on what. Full version: `pm-protocol` §1.2.
 
 ---
 
@@ -24,6 +33,19 @@ Every session, in order:
 - Verify current state (git status, DB migrations, env vars, service health) before infrastructure changes
 - Use tools (curl, dig, psql, git log, ls) to investigate before asking the user about infra state
 - If stuck after 2 attempts → stop, investigate, don't retry blindly
+- Assumption + speed > verification + caution is the wrong trade
+- **Spec, flow and design before code; spec and code always match.** Before any code, read its spec rows, its flow diagram
+  and, for UI, its approved design, and follow them. Every change of the session is in the spec before it ends. A test keeps
+  spec and code matching 100%. §2.1.
+- **The build loop: design → spec → test → code → spec.** List every spec row the work touches and make the table (right ·
+  to build here · later · differs). A wrong spec row is fixed first; a behaviour change is the owner's call. Failing tests
+  first. Where code and spec differ, the spec wins. §2.2.
+- **A separate agent checks before the owner sees it; two clean rounds.** The builder never signs off its own work. Each
+  finding is **blocks** (breaks a rule, data or a test, or changes behaviour) · **fault** (the owner would see it wrong) ·
+  **polish** (taste, listed, never counted). Clean = no blocks and no faults, two rounds in a row; after 4 rounds or 50% over
+  the hours, it goes to the owner. §2.3.
+- **Every design is drawn as a flow.** Boxes, a line for every real connection, where it starts, how it reaches the owner and
+  how it ends. A change redraws the flow first. Read the drawing for holes before showing it. §2.4.
 
 ---
 
@@ -31,47 +53,24 @@ Every session, in order:
 
 Stop, post an approval message (Section 9), wait for "approve" before proceeding:
 
-- **Production deploys** — any push to live domain, prod deploy, live DNS change
+- **Production deploys** — any push to live domain, prod Pages/Vercel deploy, live DNS change
 - **Irreversible data** — prod DB migrations, delete/modify prod KV/R2/Redis data
 - **Payments / webhooks** — live Stripe product/price/webhook changes
 - **Security** — auth, permissions, CORS, or secret rotation in production
 
-Everything else is autonomous.
+Everything else — staging deploys, branch commits, local config, dev DB — is autonomous.
+
+**Finishing an approved task is part of the approval.** Mid-task, when finishing **requires** a step you would otherwise stop
+on, take it and write it down in the tracked handoff file (what, why it was required, what it touched, how to undo it).
+**Still stops, even mid-task:** anything outward-facing (prod deploy, live DNS, pushing `main`), anything that destroys state
+you cannot rebuild, money, and anything the owner has already ruled on. The test: **"if this is wrong, can I put it back?"**
+§3.1.
 
 ---
 
 ## 4. Skill Loading — Load ALL Matches Before Work
 
-Scan the task against this table and load every matching skill. Don't wait to be asked.
-
-| Task type | Load |
-|---|---|
-| Image / video / audio gen via fal.ai | `fal-ai`, `anti-slop-design` |
-| UI components / pages | `ui-ux-pro-max`, `anti-slop-design` |
-| Component simplification / refactor | `simplify` |
-| Marketing copy / landing pages | `copywriting`, `page-cro` |
-| Email sequences | `email-sequence` |
-| SEO | `seo-audit`, `ai-seo` |
-| Launch planning | `launch-strategy` |
-| Pricing decisions | `pricing-strategy` |
-| Social media | `social-content` |
-| Ad campaigns | `paid-ads`, `ad-creative` |
-| Debugging | `superpowers-debug` |
-| Planning implementation | `superpowers-plan` |
-| TDD | `superpowers-tdd` |
-| Writing prose / copy | `stop-slop` |
-| Shopify theme | `shopify-liquid` |
-| After finishing code | `simplify` |
-| Testing web app | `webapp-testing` |
-| Competitor pages | `competitor-alternatives` |
-| Lead magnets | `lead-magnets` |
-| Signup / onboarding flows | `signup-flow-cro`, `onboarding-cro` |
-| Customer research | `customer-research` |
-| Content strategy | `content-strategy` |
-| Community building | `community-marketing` |
-| Referral programs | `referral-program` |
-| Building an MCP server | `mcp-builder` |
-| Using Claude API / Agent SDK | `claude-api` |
+Scan the task against the table in `pm-protocol` §4 and load every matching skill before any code. Don't wait to be asked.
 
 ---
 
@@ -83,30 +82,32 @@ Scan the task against this table and load every matching skill. Don't wait to be
 - Scan diffs for accidentally-included secrets before `git add`
 - Always create NEW commits on hook failure — never `--amend` after a failed commit
 - Review `package-lock.json` / `yarn.lock` / `uv.lock` / `Cargo.lock` diffs before committing dependency changes
-- Prefer `git add <file>` over `git add .`
+- Prefer `git add <file>` over `git add .` (avoids accidental .env / large binaries)
 
 ---
 
 ## 6. Tool Selection
 
 - **TodoWrite** — in-session task tracking, 3+ steps, same conversation
-- **Plans** — multi-session complex work, destructive changes, anything needing approval before starting
-- **Memory** — patterns, decisions, preferences across sessions
-- **Parallel tool calls** — independent Bash / Read / Grep in one block
-- **Subagents** — open-ended research, broad exploration, protecting context window
+- **Plans** — multi-session complex work, destructive changes, anything needing user approval before starting
+- **Memory** — patterns, decisions, preferences that persist across sessions
+- **Parallel tool calls** — independent Bash / Read / Grep in a single tool-call block
+- **Sequential** — only when output of one feeds input of the next
+- **Subagents** — open-ended research, broad codebase exploration, protecting context window
 
 ---
 
 ## 7. Coding Standards (Universal)
 
-- TypeScript strict, no `any`, no implicit types
-- Zod (TS) / Pydantic (Py) at API boundaries
-- No `console.log` / `print()` in commits — structured logger
+- TypeScript strict mode — no `any`, no implicit types
+- Zod (TS) / Pydantic (Py) validation at all API boundaries
+- No `console.log` / `print()` left in commits — use structured logger
 - Commit format: `type(scope): description` — types: `feat`, `fix`, `chore`, `test`, `docs`, `refactor`
 - One logical change per commit
 - Semantic color tokens (`--bg`, `--card`, `--muted`, `--line`, `--text`, `--error`) — never hardcoded hex in component code
 - `.env.example` required; validate required env vars at startup, not first use
 - API responses — success: `{ data }`, error: `{ error: { code, message } }` + HTTP status
+- A project's named exception lives in its own `CLAUDE.md`. §7.
 
 ---
 
@@ -122,11 +123,21 @@ A task is not done until:
 - No unrelated staged files in the commit
 - No skipped/commented-out tests
 
-Launch test suites as parallel agents when possible. If a test fails, fix it — don't skip.
+Launch test suites as parallel agents when possible. If a test fails, fix it — do not skip or comment it out.
+
+**Temp files are managed.** Whoever makes temp removes it, on exit and on failure, plus leftovers of killed runs at the next
+start. Temp lives under the system temp dir or the scratchpad with a prefix naming its maker. Over about 1 GB a run, check
+free space first. `ENOSPC` or under 5 GB free is an incident. §8.1.
+
+**Renders land in the project folder.** Every rendered, generated, exported or downloaded file goes inside the project's own
+folder, never a cloud-synced folder, an app's default folder or a temp folder. Set the output path before the tool runs; name
+the full path when you hand it over. §8.2.
 
 ---
 
 ## 9. Approval Message Template
+
+When hitting a Hard Stop Gate:
 
 ```
 Approval Needed
@@ -147,61 +158,10 @@ Reply "approve" to proceed or "changes: [feedback]" to revise.
 
 ## 10. Session End Protocol (AUTOMATIC — Do Not Wait to Be Asked)
 
-At the end of every session, do all of these before closing:
-
-### 10.1 Blog Draft
-1. Review what was built / fixed / learned
-2. If anything is blog-worthy (bug story with surprising root cause, architecture decision with trade-offs, before/after quality improvement, product/pricing insight, reusable pattern) → draft a post
-3. If project has blog infra (seed script or CMS) → seed the draft there
-4. Otherwise → write markdown to `./drafts/YYYY-MM-DD-slug.md` or project memory dir
-5. Don't just plan. Write it.
-
-### 10.2 Session Log
-Append to `memory/session_log.md`:
-
-```markdown
----
-## Session [DATE] [HH:MM]
-
-**Task:** [what was worked on]
-**Status:** [Done / In Progress / Blocked]
-**What was done:**
-- [bullet per meaningful action]
-
-**Decisions made:**
-- [non-obvious choices + why]
-
-**Left open / next session should:**
-- [anything incomplete]
-
-**Files changed:**
-- [list]
-```
-
-### 10.3 Memory Cleanup
-- Save any new decisions, positioning insights, architecture changes
-- Remove/update memory entries that turned out to be outdated
-- Update existing memories before creating new ones
-
-### 10.4 Git Push Check
-- List any modified repos (project + skills + tools)
-- Ask before pushing
-- Flag any commits that contain secrets, large binaries, or unrelated changes
-
-### 10.5 Publish Check
-If the session produced a reusable artifact that could live outside this project:
-- A new skill, template, installer, or config pattern
-- A workflow / protocol other projects could inherit
-- A tool or script with standalone value
-
-Then propose: repo name, scope, sanitization list. Ask before creating the repo or PR.
-
-Does NOT fire for: bug fixes, project-specific features, one-off scripts, internal refactors.
-
-### 10.6 Handoff
-- Flag stale todos
-- Flag incomplete migrations, half-written features, unfinished refactors
-- Brief summary of everything saved / pushed / flagged
+At the end of every session: a blog draft if one is earned (§10.1), the session log in the memory dir (§10.2), memory
+cleanup (§10.3), a git push check (list modified repos, ask before pushing, flag secrets or unrelated changes; §10.4), a
+publish check for reusable artifacts (§10.5), a handoff summary (§10.6), and, in a repo, the tracked `HANDOFF.md` (date and
+HEAD, what moved, what is open in priority order, traps, what needs credentials; §10.7). **Never move a secret into the repo.**
 
 ---
 
@@ -211,6 +171,15 @@ Does NOT fire for: bug fixes, project-specific features, one-off scripts, intern
 - Max 5 bullets if explanation needed
 - Don't summarize work the user can read in the diff
 - Don't repeat what the user already knows
+- Save context window — be surgical
+- **You · Me · Waiting.** Present a task in three groups, numbered straight through: 1 · You, 2 · Me, 3 · Waiting list. Every
+  item has a suggestion and a why; an empty group says "none"; a step done by hand says how, how long and how hard. §11.1.
+- **Focus on what you do.** The reply and the list hold only this session's own job. §11.1a.
+- **Best reading experience.** Readable type, folds, data as a picture, every number with its source, 44 px taps. §11.2.
+- **Keep the owner's life private.** No detail of their life in anything made unless they asked for it there; unsure → ask. §11.3.
+- **Rule of thirds in every frame.** §11.4.
+- **Ask the owner where they are.** In the session → ask in the chat and finish there. In the project's app → where the app
+  shows it. Away → the app's list or tracker. Once the app is finished, it is the default place. §11.5.
 
 ---
 
@@ -226,31 +195,43 @@ Fix: [how to resolve]
 
 ## 13. Status State Machines
 
-Any multi-step artifact (post, generation, deploy) gets named states + documented valid transitions. Enforce in code + UI.
-
-Example: `draft → approved → processing → ready → published`
+Any multi-step artifact (post, generation, deploy, onboarding step) has named states, documented transitions, and enforcement
+in code (DB enum, TypeScript union) and UI (status badge).
 
 ---
 
 ## 14. Rollback Planning
 
-Before any risky change — database migration, dependency major-version bump, infra provisioning, payment provider swap:
-
-- How to revert
-- What data/state might be lost
-- Whether rollback has been tested
-
-If rollback isn't possible, flag it as a Hard Stop Gate.
+Before any risky change, document how to revert, what data might be lost, and whether rollback was tested. If rollback isn't
+possible, it is a Hard Stop Gate.
 
 ---
 
-## 15. Investigate Before Asking
+## 15. Investigation Before Asking
 
-Before asking about infra / config / state, try to find it yourself:
-- DNS: `dig`, `nslookup`, response headers
-- Git: `git log`, `git status`, `git remote -v`
-- DB: query schema, check migrations
-- Deploys: `vercel`, `wrangler`, `gh` CLIs
-- Env: `echo $VAR`, read `.env.example`
-
+Before asking about infra, config, or state, find it yourself (`dig`, `git log`, the schema, the deploy CLI, `.env.example`).
 Only ask when investigation can't surface the answer.
+
+---
+
+## 16. Standard Function Design
+
+Every function: Input → Process → Output. One function, one job; validation at the boundary; a stable output shape; side
+effects explicit; config enters as input.
+
+---
+
+## 17. Reusable Function Law
+
+Every pipeline step is reusable by default: config as input, no project-specific assumptions, standard I/O contracts.
+Don't build abstractions until there are two real users. Design for the second user without building for them.
+
+---
+
+## 18. Global Infrastructure
+
+A system that runs agents for its owner, or later for a client, stands on six layers, built before the features that would
+otherwise each carry their own copy: one settings registry; a pass per actor; one permission check `can(who, action, thing)`;
+secrets behind one interface (local first, cloud by the owner's switch); an append-only audit log; every write through the
+server. **A copy must run clean:** a test starts the system with only the defaults and an empty store. No tenant layer until
+two clients run the same build. §18.

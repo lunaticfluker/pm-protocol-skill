@@ -16,8 +16,17 @@ Solo founders and autonomous setups lose context between sessions, skip tests, p
 - **Auto-load matching skills** before writing code (maps 25+ task types to skills)
 - **Hard stop gates** for production deploys, irreversible data, payments, security
 - **Universal "done" criteria** — tests pass, type-check clean, build succeeds, no stray logs
+- **The build loop** — design → spec → test → code → spec; every design drawn as a flow; spec and code kept 100% in sync
+- **Separate checks** — a fresh agent checks the work before the owner sees it, with a three-level finding scale (blocks · fault · polish) and two clean rounds
 - **Auto session-end** — blog draft + session log + memory cleanup + push check + publish check (no need to ask)
-- **Response style** — cause + fix, no preamble, no walls of text
+- **Response style** — cause + fix, no preamble; tasks presented as You · Me · Waiting, numbered straight through
+- **Global infrastructure** — the six layers an agent system needs before it can be copied for a client
+
+## Your own rulings: the owner layer
+
+The skill is the generic core. Keep your own rulings, in your own words and with the stories behind them, in
+`~/.claude/pm-owner.md`, using the same section numbers. The skill tells every session to read it, and it wins where it
+differs. It never goes in this repo: install and updates never touch it.
 
 ## Install
 
@@ -27,8 +36,10 @@ curl -fsSL https://raw.githubusercontent.com/lunaticfluker/pm-protocol-skill/mai
 
 ### What install does
 
-- Writes `~/.claude/skills/pm-protocol/SKILL.md` (always overwrites — skill updates are safe)
-- Writes `~/.claude/CLAUDE.md` (prompts if it already exists; backs up existing)
+- Writes `~/.claude/skills/pm-protocol/SKILL.md` — **always overwrites, no prompt.** If you have edited your local `SKILL.md`, commit and push it first or the edit is lost.
+- Writes `~/.claude/CLAUDE.md` — prompts if it already exists, and backs up to `~/.claude/CLAUDE.md.backup.<timestamp>` before overwriting.
+
+The prompt reads from `/dev/tty`, so it works under `curl | bash`. With no terminal available (CI, non-interactive) it **skips** rather than overwriting — pass `FORCE=1` to override.
 
 ### Manual install
 
@@ -41,9 +52,15 @@ cd pm-protocol-skill
 mkdir -p ~/.claude/skills/pm-protocol
 cp SKILL.md ~/.claude/skills/pm-protocol/SKILL.md
 
-# 3. Install global CLAUDE.md (backup existing first!)
+# 3. Install global CLAUDE.md — back up first, this overwrites
+[ -f ~/.claude/CLAUDE.md ] && cp ~/.claude/CLAUDE.md ~/.claude/CLAUDE.md.backup.$(date +%s)
 cp CLAUDE.md.template ~/.claude/CLAUDE.md
 ```
+
+> **If you have customised `~/.claude/CLAUDE.md`, diff before you copy.** The template is a full replacement, not a merge:
+> ```bash
+> diff CLAUDE.md.template ~/.claude/CLAUDE.md
+> ```
 
 ## Usage
 
